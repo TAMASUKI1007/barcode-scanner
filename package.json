@@ -1,0 +1,27 @@
+{
+  "name": "barcode-scanner",
+  "version": "1.0.0",
+  "scripts": {
+    "test": "vitest run",
+    "dev": "vite",
+    "build": "tsc && vite build",
+    "test:e2e": "playwright test",
+    "fixtures": "node scripts/make-fixtures.mjs"
+  },
+  "type": "module",
+  "dependencies": {
+    "exceljs": "^4.4.0",
+    "idb": "^8.0.4",
+    "zxing-wasm": "^3.1.9"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.66.1",
+    "@types/node": "^26.6.12",
+    "@types/pngjs": "^6.0.5",
+    "bwip-js": "^4.11.4",
+    "pngjs": "^7.0.0",
+    "typescript": "^7.1.2",
+    "vite": "^8.4.5",
+    "vitest": "^5.1.2"
+  }
+}

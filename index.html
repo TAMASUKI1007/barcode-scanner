@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#ffffff">
+  <meta name="format-detection" content="telephone=no">
+  <title>バーコード一覧</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="/src/style.css">
+</head>
+<body>
+  <header class="top">
+    <h1>バーコード一覧</h1>
+    <p id="totals" class="totals"></p>
+  </header>
+
+  <main>
+    <section id="scanner" class="scanner" hidden aria-label="カメラ">
+      <video id="video" playsinline muted autoplay></video>
+      <div id="frame" class="frame"></div>
+      <button id="torch" class="torch" type="button" aria-pressed="false" hidden>ライト</button>
+      <p id="last-read" class="last-read" role="status">枠の中にバーコードを入れてください</p>
+    </section>
+
+    <div class="tools">
+      <button id="open-manual" type="button">番号を入力</button>
+      <button id="open-photo" type="button">写真から<wbr>読む</button>
+      <button id="undo" type="button" disabled>直前を<wbr>取り消す</button>
+      <input id="photo" type="file" accept="image/*" hidden>
+    </div>
+
+    <p id="empty" class="empty" hidden>まだ何も読み取っていません。<br>「スキャン開始」を押してください。</p>
+    <ul id="list" class="list"></ul>
+
+    <section class="manage">
+      <h2>商品名をまとめて登録</h2>
+      <p>1列目にコード、2列目に商品名を入れたCSVかExcel（.xlsx）を選んでください。<span id="name-count"></span></p>
+      <button id="open-names" type="button">ファイルを選ぶ</button>
+      <input id="names" type="file" accept=".csv,.xlsx,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" hidden>
+      <button id="clear" class="danger" type="button">全部消して新しく始める</button>
+    </section>
+  </main>
+
+  <nav class="bottom">
+    <button id="scan" class="primary" type="button">スキャン開始</button>
+    <button id="export" type="button" disabled>完了して<wbr>Excelにする</button>
+  </nav>
+
+  <div id="toast" class="toast" role="alert" hidden></div>
+
+  <dialog id="manual-dialog">
+    <form id="manual-form" novalidate>
+      <h2>番号を入力</h2>
+      <label>番号<input name="code" type="text" inputmode="text" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="done"></label>
+      <label>種類<select name="kind"><option value="auto">自動で判断</option></select></label>
+      <p id="manual-error" class="error" role="alert"></p>
+      <div class="actions">
+        <button type="button" data-close>閉じる</button>
+        <button type="submit" class="primary">追加する</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="edit-dialog">
+    <form id="edit-form" novalidate>
+      <h2>編集</h2>
+      <p id="edit-code" class="code"></p>
+      <label>商品名<input name="name" type="text" autocomplete="off" enterkeyhint="done"></label>
+      <label>個数<input name="count" type="text" inputmode="numeric" autocomplete="off"></label>
+      <label>メモ<textarea name="memo" rows="2"></textarea></label>
+      <p id="edit-error" class="error" role="alert"></p>
+      <div class="actions">
+        <button type="button" data-close>閉じる</button>
+        <button type="submit" class="primary">保存する</button>
+      </div>
+      <button id="edit-delete" type="button" class="danger">この行を削除</button>
+    </form>
+  </dialog>
+
+  <dialog id="clear-dialog">
+    <h2>全部消して新しく始めますか？</h2>
+    <p>一覧の<span id="clear-count"></span>を消します。元には戻せません。登録済みの商品名は残ります。</p>
+    <div class="actions">
+      <button type="button" data-close>やめる</button>
+      <button id="clear-yes" type="button" class="danger-fill">全部消す</button>
+    </div>
+  </dialog>
+
+  <dialog id="share-dialog">
+    <h2>Excelができました</h2>
+    <p id="share-name" class="file-name"></p>
+    <p id="share-note">LINE、メール、ファイルなどを選んで送れます。</p>
+    <div class="actions">
+      <button type="button" data-close>閉じる</button>
+      <button id="share" type="button" class="primary">共有する</button>
+    </div>
+  </dialog>
+
+  <dialog id="camera-dialog">
+    <h2 id="camera-title" tabindex="-1" autofocus></h2>
+    <div id="camera-body"></div>
+    <div class="actions"><button type="button" data-close>閉じる</button></div>
+  </dialog>
+
+  <script type="module" src="/src/main.ts"></script>
+</body>
+</html>
