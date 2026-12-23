@@ -55,7 +55,55 @@ button.danger-fill { background: var(--danger); border-color: var(--danger); col
   gap: 12px;
   padding: calc(12px + env(safe-area-inset-top)) 16px 10px;
 }
+h1 { flex: 1; }
+.back { color: var(--main); font-weight: 600; text-decoration: none; padding: 8px 4px 8px 0; }
 .totals { color: var(--sub); font-size: 14px; font-variant-numeric: tabular-nums; }
+
+/* ホーム */
+.home { display: grid; gap: 12px; padding: 8px 16px; }
+.menu {
+  display: block;
+  padding: 18px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  color: var(--ink);
+  font-size: 20px;
+  font-weight: 700;
+  text-decoration: none;
+}
+.menu small { display: block; color: var(--sub); font-size: 14px; font-weight: 400; }
+.menu:active { background: var(--soft); }
+.menu.primary { padding: 28px 18px; background: var(--main); border-color: var(--main); color: #fff; font-size: 26px; }
+.menu.primary small { color: #dcebef; }
+.menu:focus-visible, .back:focus-visible, summary:focus-visible { outline: 3px solid #7fb4c4; outline-offset: 1px; }
+
+/* 支払い・履歴 */
+.pay { padding: 28px 16px; text-align: center; }
+.pay-label { font-size: 18px; font-weight: 600; }
+.pay-total { font-size: 48px; font-weight: 700; line-height: 1.3; font-variant-numeric: tabular-nums; }
+.check {
+  width: 88px;
+  height: 88px;
+  margin: 24px auto 16px;
+  border-radius: 50%;
+  background: var(--ok);
+  color: #fff;
+  font-size: 52px;
+  line-height: 88px;
+}
+.lines { margin: 20px 0; padding: 0; list-style: none; text-align: left; border-top: 1px solid var(--line); }
+.lines li { display: flex; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--line); }
+.lines span:first-child { flex: 1; overflow-wrap: anywhere; }
+.lines span:not(:first-child) { white-space: nowrap; }
+.lines span { font-variant-numeric: tabular-nums; }
+.note { color: var(--sub); font-size: 14px; }
+.row .line-total { margin-left: auto; white-space: nowrap; font-size: 18px; font-weight: 700; font-variant-numeric: tabular-nums; }
+summary { display: flex; align-items: center; gap: 12px; min-height: 60px; padding: 8px 16px; cursor: pointer; }
+summary span:first-child { flex: 1; }
+summary b { font-size: 18px; font-variant-numeric: tabular-nums; }
+summary::after { content: "▾"; color: var(--sub); }
+details[open] summary::after { content: "▴"; }
+details .lines { margin: 0 16px 16px; }
 
 /* カメラ */
 .scanner {
@@ -95,7 +143,7 @@ button.danger-fill { background: var(--danger); border-color: var(--danger); col
 .torch { position: absolute; top: 8px; right: 8px; background: rgb(255 255 255 / 92%); }
 .torch[aria-pressed="true"] { background: #ffe58a; border-color: #ffe58a; }
 
-.tools { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; padding: 12px 16px; }
+.tools { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 8px; padding: 12px 16px; }
 .tools button { padding: 6px 4px; font-size: 14px; }
 
 /* 一覧 */
@@ -177,7 +225,7 @@ input, select, textarea {
 }
 .actions { display: flex; gap: 10px; margin-top: 18px; }
 .actions button { flex: 1; }
-#edit-delete { width: 100%; margin-top: 12px; }
+button.wide { width: 100%; margin-top: 12px; }
 .error { color: var(--danger); font-size: 14px; }
 .error:not(:empty) { margin-top: 10px; }
 .file-name { font-weight: 600; overflow-wrap: anywhere; }

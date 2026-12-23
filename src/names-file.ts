@@ -5,6 +5,8 @@ import { NO_NAME } from './excel';
 export interface NameRow {
   code: string;
   name: string;
+  /** 税込価格（円）。列がない、または読めないときは入らない */
+  price?: number;
 }
 
 export interface NamesFile {
@@ -51,9 +53,16 @@ export function parseCsv(text: string): string[][] {
 }
 
 const CODE_HEADER = /^(商品|jan|バー)?(コード|code)$|^(jan|barcode|ean)$/i;
+const PRICE_HEADER = /^(税込|販売)?(価格|単価|金額|売価|値段|price)(\(税込\)|\(円\))?$/i;
 const NAME_HEADER = /^(商品名|品名|名称|名前|name)$/i;
 
-/** 表から「コード、商品名」を取り出す。見出しがあれば列の順番は問わない */
+/** 「1,280円」「￥１２８０」などを数値にする。0以上の整数でなければ null */
+export function parsePrice(raw: string): number | null {
+  const text = raw.normalize('NFKC').replace(/[\s,円¥\\]/g, '');
+  return /^\d{1,7}$/.test(text) ? Number(text) : null;
+}
+
+/** 表から「コード、商品名、価格」を取り出す。見出しがあれば列の順番は問わない */
 export function toNameRows(table: string[][]): NamesFile {
   const header = (table[0] ?? []).map((c) => c.normalize('NFKC').trim());
   let codeCol = header.findIndex((h) => CODE_HEADER.test(h));
@@ -62,6 +71,8 @@ export function toNameRows(table: string[][]): NamesFile {
   if (codeCol < 0) codeCol = nameCol === 0 ? 1 : 0;
   if (nameCol < 0) nameCol = codeCol === 0 ? 1 : 0;
 
+  const priceCol = hasHeader ? header.findIndex((h) => PRICE_HEADER.test(h)) : 2;
+
   const rows: NameRow[] = [];
   let broken = 0;
   for (const cells of hasHeader ? table.slice(1) : table) {
@@ -69,7 +80,10 @@ export function toNameRows(table: string[][]): NamesFile {
     const name = (cells[nameCol] ?? '').trim();
     if (!code || !name || name === NO_NAME) continue;
     if (/^\d(\.\d+)?E\+\d+$/i.test(code)) broken++;
-    else rows.push({ code, name });
+    else {
+      const price = parsePrice(cells[priceCol] ?? '');
+      rows.push(price === null ? { code, name } : { code, name, price });
+    }
   }
   return { rows, broken };
 }

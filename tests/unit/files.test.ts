@@ -1,7 +1,7 @@
 import ExcelJS from 'exceljs';
 import { describe, expect, test } from 'vitest';
 import { buildExcel, excelFileName } from '../../src/excel';
-import { decodeText, parseCsv, readNamesFile } from '../../src/names-file';
+import { decodeText, parseCsv, parsePrice, readNamesFile } from '../../src/names-file';
 import type { Item } from '../../src/store';
 
 const item = (code: string, count: number, extra: Partial<Item> = {}): Item => ({
@@ -80,6 +80,17 @@ describe('商品名の読み込み', () => {
     sheet.getCell('B3').numFmt = '0000';
     const data = (await book.xlsx.writeBuffer()) as unknown as ArrayBuffer;
     expect((await readNamesFile(data)).rows).toEqual([rows[1], rows[0]]);
+  });
+  test('価格の列（見出しの順は自由、見出しなしは3列目）', async () => {
+    const read = async (csv: string) => (await readNamesFile(buffer(new TextEncoder().encode(csv)))).rows;
+    expect(await read('税込価格,コード,商品名\n"1,280円",0123,商品A\n未定,0124,商品B\n')).toEqual([
+      { code: '0123', name: '商品A', price: 1280 }, { code: '0124', name: '商品B' },
+    ]);
+    expect(await read('0123,商品A,￥１２８')).toEqual([{ code: '0123', name: '商品A', price: 128 }]);
+  });
+  test('価格として読めないもの', () => {
+    for (const bad of ['', '-1', '1.5', 'abc']) expect(parsePrice(bad)).toBeNull();
+    expect(parsePrice('0')).toBe(0);
   });
   test('引用符の中の改行と二重引用符', () => {
     expect(parseCsv('1,"a\n""b"""\n2,c')).toEqual([['1', 'a\n"b"'], ['2', 'c']]);

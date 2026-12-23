@@ -11,11 +11,19 @@
 </head>
 <body>
   <header class="top">
-    <h1>バーコード一覧</h1>
+    <a id="to-home" class="back" href="#home" hidden>‹ ホーム</a>
+    <h1 id="title">ホーム</h1>
     <p id="totals" class="totals"></p>
   </header>
 
+  <!-- data-on に書いた画面でだけ表示する -->
   <main>
+    <nav class="home" data-on="home" aria-label="メニュー">
+      <a class="menu primary" href="#register">レジ<small>商品を読み取って会計する</small></a>
+      <a class="menu" href="#history">取引履歴<small id="history-count"></small></a>
+      <a class="menu" href="#list">バーコード一覧<small>読み取ってExcelにまとめる</small></a>
+    </nav>
+
     <section id="scanner" class="scanner" hidden aria-label="カメラ">
       <video id="video" playsinline muted autoplay></video>
       <div id="frame" class="frame"></div>
@@ -23,28 +31,65 @@
       <p id="last-read" class="last-read" role="status">枠の中にバーコードを入れてください</p>
     </section>
 
-    <div class="tools">
+    <div class="tools" data-on="list register" hidden>
       <button id="open-manual" type="button">番号を入力</button>
       <button id="open-photo" type="button">写真から<wbr>読む</button>
-      <button id="undo" type="button" disabled>直前を<wbr>取り消す</button>
+      <button id="undo" type="button" data-on="list" disabled hidden>直前を<wbr>取り消す</button>
       <input id="photo" type="file" accept="image/*" hidden>
     </div>
 
-    <p id="empty" class="empty" hidden>まだ何も読み取っていません。<br>「スキャン開始」を押してください。</p>
-    <ul id="list" class="list"></ul>
+    <div data-on="register" hidden>
+      <p id="cart-empty" class="empty">商品がありません。<br>「スキャン開始」を押してください。</p>
+      <ul id="cart" class="list"></ul>
+    </div>
 
-    <section class="manage">
-      <h2>商品名をまとめて登録</h2>
-      <p>1列目にコード、2列目に商品名を入れたCSVかExcel（.xlsx）を選んでください。<span id="name-count"></span></p>
+    <div data-on="pay" hidden class="pay">
+      <p class="pay-label">お支払い金額（税込）</p>
+      <p id="pay-total" class="pay-total"></p>
+      <ul id="pay-lines" class="lines"></ul>
+      <p class="note">デモ用です。実際のお金は動きません。</p>
+    </div>
+
+    <div data-on="done" hidden class="pay" role="status">
+      <p class="check" aria-hidden="true">✓</p>
+      <p class="pay-label">支払いが完了しました</p>
+      <p id="done-total" class="pay-total"></p>
+    </div>
+
+    <div data-on="history" hidden>
+      <p id="history-empty" class="empty">まだ取引がありません。</p>
+      <ul id="history" class="list"></ul>
+    </div>
+
+    <div data-on="list" hidden>
+      <p id="empty" class="empty" hidden>まだ何も読み取っていません。<br>「スキャン開始」を押してください。</p>
+      <ul id="list" class="list"></ul>
+    </div>
+
+    <section class="manage" data-on="home list">
+      <h2>商品をまとめて登録</h2>
+      <p>1列目にコード、2列目に商品名、3列目に税込価格を入れたCSVかExcel（.xlsx）を選んでください。価格はレジで使います。<span id="name-count"></span></p>
       <button id="open-names" type="button">ファイルを選ぶ</button>
       <input id="names" type="file" accept=".csv,.xlsx,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" hidden>
-      <button id="clear" class="danger" type="button">全部消して新しく始める</button>
+      <button id="clear" class="danger" type="button" data-on="list" hidden>全部消して<wbr>新しく始める</button>
+    </section>
+
+    <section class="manage" data-on="home">
+      <h2>商品名の自動検索</h2>
+      <p>レジで未登録のJANコードを読むと、番号をネットの商品検索に送って商品名の候補を探します。楽天のキーを入れると、見つかる商品が増えます。</p>
+      <p id="rakuten-state"></p>
+      <button id="open-rakuten" type="button">楽天のキーを設定</button>
     </section>
   </main>
 
-  <nav class="bottom">
-    <button id="scan" class="primary" type="button">スキャン開始</button>
-    <button id="export" type="button" disabled>完了して<wbr>Excelにする</button>
+  <nav class="bottom" id="bottom" hidden aria-label="操作">
+    <button id="scan" class="primary" type="button" data-on="list register" hidden>スキャン開始</button>
+    <button id="export" type="button" data-on="list" disabled hidden>完了して<wbr>Excelにする</button>
+    <button id="to-pay" type="button" data-on="register" disabled hidden>支払いへ</button>
+    <button id="to-cart" type="button" data-on="pay" hidden>レジに<wbr>もどる</button>
+    <button id="complete" class="primary" type="button" data-on="pay" hidden>支払い完了</button>
+    <button id="done-home" type="button" data-on="done" hidden>ホームへ</button>
+    <button id="next-sale" class="primary" type="button" data-on="done" hidden>次の会計</button>
   </nav>
 
   <div id="toast" class="toast" role="alert" hidden></div>
@@ -74,7 +119,37 @@
         <button type="button" data-close>閉じる</button>
         <button type="submit" class="primary">保存する</button>
       </div>
-      <button id="edit-delete" type="button" class="danger">この行を削除</button>
+      <button id="edit-delete" type="button" class="danger wide">この行を削除</button>
+    </form>
+  </dialog>
+
+  <dialog id="product-dialog">
+    <form id="product-form" novalidate>
+      <h2 id="product-title"></h2>
+      <p id="product-code" class="code"></p>
+      <label>商品名<input name="name" type="text" autocomplete="off" enterkeyhint="next"></label>
+      <p id="product-lookup" class="note" role="status"></p>
+      <label>税込価格（円）<input name="price" type="text" inputmode="numeric" autocomplete="off" enterkeyhint="done"></label>
+      <p id="product-error" class="error" role="alert"></p>
+      <div class="actions">
+        <button type="button" data-close>やめる</button>
+        <button id="product-save" type="submit" class="primary"></button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="rakuten-dialog">
+    <form id="rakuten-form" novalidate>
+      <h2>楽天のキーを設定</h2>
+      <p class="note"><a href="https://webservice.rakuten.co.jp/" target="_blank" rel="noopener">楽天ウェブサービス</a>でアプリを登録すると発行されます。アプリの許可サイトには「tamasuki1007.github.io」を入れてください。キーはこの端末だけに保存します。</p>
+      <label>アプリID（applicationId）<input name="applicationId" type="text" autocomplete="off" autocapitalize="off" spellcheck="false"></label>
+      <label>アクセスキー（accessKey）<input name="accessKey" type="password" autocomplete="off"></label>
+      <p id="rakuten-error" class="error" role="alert"></p>
+      <div class="actions">
+        <button type="button" data-close>閉じる</button>
+        <button type="submit" class="primary">確かめて保存</button>
+      </div>
+      <button id="rakuten-remove" type="button" class="danger wide">キーを消す</button>
     </form>
   </dialog>
 

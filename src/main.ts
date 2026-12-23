@@ -10,6 +10,9 @@ import { readNamesFile } from './names-file';
 import { readPhoto } from './photo';
 import { Store, type Item } from './store';
 import { ScanTracker } from './tracker';
+import { $, button, dateFormat, dialog, el, field, toast } from './ui';
+import { setUpRakuten } from './rakuten-settings';
+import { Register } from './register';
 
 // 読み取り用の wasm は外部CDNではなく、このアプリに同梱したものを使う。
 // 最初の1件から待たせないよう、ページを開いた時点で読み込む
@@ -17,9 +20,6 @@ prepareZXingModule({
   overrides: { locateFile: () => new URL(wasmUrl, document.baseURI).href },
   fireImmediately: true,
 }).catch((error) => console.error(error));
-
-const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
-const dialog = (id: string) => $<HTMLDialogElement>(id);
 
 const scanner = $('scanner');
 const lastRead = $('last-read');
@@ -29,17 +29,43 @@ const exportButton = $<HTMLButtonElement>('export');
 const undoButton = $<HTMLButtonElement>('undo');
 
 let store: Store;
+let register: Register;
 const tracker = new ScanTracker();
 
-// ---------- お知らせ ----------
+// ---------- 画面の切り替え ----------
 
-let toastTimer = 0;
-function toast(message: string): void {
-  const box = $('toast');
-  box.textContent = message;
-  box.hidden = false;
-  clearTimeout(toastTimer);
-  toastTimer = window.setTimeout(() => { box.hidden = true; }, Math.max(2500, message.length * 100));
+const TITLES = {
+  home: 'ホーム', register: 'レジ', pay: '支払い', done: '支払い完了', history: '取引履歴', list: 'バーコード一覧',
+};
+type View = keyof typeof TITLES;
+let view: View = 'home';
+
+function go(next: View): void {
+  if (location.hash === `#${next}`) showView();
+  else location.hash = next;
+}
+
+/** アドレスの # 以降に合わせて画面を出す。端末の「戻る」もそのまま使える */
+function showView(): void {
+  const wanted = location.hash.slice(1);
+  const next = wanted in TITLES ? (wanted as View) : 'home';
+  if (!register.canShow(next)) {
+    location.replace('#home');
+    return;
+  }
+  if (next !== view) {
+    for (const open of document.querySelectorAll<HTMLDialogElement>('dialog[open]')) open.close();
+    if (!scanner.hidden) stopScan();
+    window.scrollTo({ top: 0 });
+  }
+  view = next;
+  $('title').textContent = TITLES[view];
+  $('to-home').hidden = view === 'home';
+  for (const node of document.querySelectorAll<HTMLElement>('[data-on]')) {
+    node.hidden = !node.dataset.on!.split(' ').includes(view);
+  }
+  $('bottom').hidden = view === 'home' || view === 'history';
+  render();
 }
 
 /** 保存などの処理を行い、失敗したら画面で知らせる */
@@ -54,25 +80,6 @@ async function run(action: () => Promise<void>): Promise<void> {
 }
 
 // ---------- 一覧 ----------
-
-const dateFormat = new Intl.DateTimeFormat('ja-JP', {
-  year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit',
-});
-
-function el<K extends keyof HTMLElementTagNameMap>(tag: K, className: string, text = ''): HTMLElementTagNameMap[K] {
-  const node = document.createElement(tag);
-  node.className = className;
-  node.textContent = text;
-  return node;
-}
-
-function button(className: string, text: string, label: string, onClick: () => void): HTMLButtonElement {
-  const node = el('button', className, text);
-  node.type = 'button';
-  node.setAttribute('aria-label', label);
-  node.addEventListener('click', onClick);
-  return node;
-}
 
 function renderRow(item: Item): HTMLLIElement {
   const name = store.nameOf(item.code);
@@ -102,9 +109,11 @@ function renderRow(item: Item): HTMLLIElement {
 }
 
 function render(): void {
+  register.render();
   const items = store.list();
   const total = items.reduce((sum, item) => sum + item.count, 0);
-  $('totals').textContent = `${items.length}品目・合計${total}個`;
+  $('totals').textContent =
+    view === 'list' ? `${items.length}品目・合計${total}個` : view === 'register' ? register.summary() : '';
   $('empty').hidden = items.length > 0;
   exportButton.disabled = items.length === 0;
   $<HTMLButtonElement>('clear').disabled = items.length === 0;
@@ -123,22 +132,33 @@ undoButton.addEventListener('click', () => void run(async () => {
 // ---------- 読み取り ----------
 
 let hitTimer = 0;
-function notifyRead(code: string): void {
+function notifyRead(message: string): void {
   beep();
-  const item = store.get(code);
-  lastRead.textContent = `${store.nameOf(code) || NO_NAME}　${code}　${item?.count ?? 1}個`;
+  lastRead.textContent = message;
   scanner.classList.add('hit');
   clearTimeout(hitTimer);
   hitTimer = window.setTimeout(() => scanner.classList.remove('hit'), 450);
 }
 
+/** 今の画面に合わせて、一覧に数えるか会計に加える */
+async function addCodes(codes: Code[]): Promise<void> {
+  if (view === 'register') {
+    await register.add(codes);
+    // 商品名を入力していた間、写したままだった商品を数え直さない
+    tracker.resume(performance.now());
+    return;
+  }
+  const saved = run(() => store.addReads(codes.map(({ code, kind }) => ({ code, kind }))));
+  const { code } = codes[0]!;
+  notifyRead(`${store.nameOf(code) || NO_NAME}　${code}　${store.get(code)?.count ?? 1}個`);
+  await saved;
+}
+
 function onFrame(found: Found[]): void {
+  if (register.asking) return;
   const confirmed = tracker.update(found.map((f) => f.code), performance.now());
   const code = found.find((f) => f.code === confirmed);
-  if (!code) return;
-  const saved = run(() => store.addReads([{ code: code.code, kind: code.kind }]));
-  notifyRead(code.code);
-  void saved;
+  if (code) void addCodes([code]);
 }
 
 const camera = new Camera($<HTMLVideoElement>('video'), $('frame'), onFrame, (error) => {
@@ -151,6 +171,12 @@ function showStopped(): void {
   scanButton.textContent = 'スキャン開始';
   scanButton.classList.add('primary');
   exportButton.classList.remove('primary');
+  $('to-pay').classList.remove('primary');
+}
+
+function stopScan(): void {
+  camera.stop();
+  showStopped();
 }
 
 function showCameraHelp(error: unknown): void {
@@ -176,6 +202,7 @@ async function startScan(): Promise<void> {
   scanButton.textContent = 'スキャン停止';
   scanButton.classList.remove('primary');
   exportButton.classList.add('primary');
+  $('to-pay').classList.add('primary');
   torchButton.hidden = true;
   torchButton.setAttribute('aria-pressed', 'false');
   try {
@@ -192,8 +219,7 @@ async function startScan(): Promise<void> {
 
 scanButton.addEventListener('click', () => {
   if (!scanner.hidden) {
-    camera.stop();
-    showStopped();
+    stopScan();
     return;
   }
   prepareBeep();
@@ -224,8 +250,6 @@ document.addEventListener('visibilitychange', () => {
 // ---------- 手入力・写真 ----------
 
 const manualForm = $<HTMLFormElement>('manual-form');
-const field = <T extends HTMLElement>(form: HTMLFormElement, name: string) =>
-  form.elements.namedItem(name) as unknown as T;
 
 for (const kind of KINDS) field<HTMLSelectElement>(manualForm, 'kind').add(new Option(kind, kind));
 
@@ -235,11 +259,6 @@ $('open-manual').addEventListener('click', () => {
   $('manual-error').textContent = '';
   dialog('manual-dialog').showModal();
 });
-
-async function addCodes(codes: Code[]): Promise<void> {
-  await run(() => store.addReads(codes.map(({ code, kind }) => ({ code, kind }))));
-  notifyRead(codes[0]!.code);
-}
 
 manualForm.addEventListener('submit', (event) => {
   event.preventDefault();
@@ -252,7 +271,10 @@ manualForm.addEventListener('submit', (event) => {
     return;
   }
   dialog('manual-dialog').close();
-  void addCodes([result.value]).then(() => toast(`追加しました：${result.value.code}`));
+  const inList = view === 'list';
+  void addCodes([result.value]).then(() => {
+    if (inList) toast(`追加しました：${result.value.code}`);
+  });
 });
 
 /** ファイル選択ボタンをつなぐ。同じファイルを続けて選べるよう、毎回空に戻す */
@@ -282,8 +304,10 @@ onPick('open-photo', 'photo', async (file) => {
     toast('バーコードが見つかりませんでした。明るい場所で、大きく写して撮り直してください。');
     return;
   }
+  const inList = view === 'list';
+  if (!inList) $('toast').hidden = true;
   await addCodes(found);
-  toast(`写真から${found.length}件を追加しました：${found.map((f) => f.code).join('、')}`);
+  if (inList) toast(`写真から${found.length}件を追加しました：${found.map((f) => f.code).join('、')}`);
 });
 
 // ---------- 編集・削除 ----------
@@ -324,7 +348,7 @@ $('edit-delete').addEventListener('click', () => {
   void run(() => store.remove(editing));
 });
 
-// ---------- 商品名のまとめ登録 ----------
+// ---------- 商品のまとめ登録 ----------
 
 onPick('open-names', 'names', async (file) => {
   let result;
@@ -345,8 +369,9 @@ onPick('open-names', 'names', async (file) => {
     return;
   }
   await run(async () => {
-    await store.importNames(rows);
-    toast(`商品名を${rows.length}件登録しました。${warning}`);
+    await store.importProducts(rows);
+    const priced = rows.filter((r) => r.price !== undefined).length;
+    toast(`商品を${rows.length}件登録しました（価格あり${priced}件）。${warning}`);
   });
 });
 
@@ -391,10 +416,7 @@ exportButton.addEventListener('click', async () => {
   } finally {
     exportButton.disabled = false;
   }
-  if (!scanner.hidden) {
-    camera.stop();
-    showStopped();
-  }
+  if (!scanner.hidden) stopScan();
   const isPhone = matchMedia('(pointer: coarse)').matches;
   if (isPhone && navigator.canShare?.({ files: [excelFile] })) {
     // 共有メニューはボタンを押した直後にしか開けないので、作り終えてから押してもらう
@@ -427,17 +449,20 @@ for (const node of document.querySelectorAll('[data-close]')) {
   node.addEventListener('click', () => node.closest('dialog')!.close());
 }
 
-Store.open().then(
+setUpRakuten();
+
+Store.open(() => toast('アプリを更新しました。このアプリを開いているほかのタブを閉じてください。')).then(
   (opened) => {
     store = opened;
-    render();
+    register = new Register(store, { run, go, notify: notifyRead });
+    window.addEventListener('hashchange', showView);
+    showView();
     // 端末の空きが減ったときに自動で消されにくくする
     void navigator.storage?.persist?.().catch(() => undefined);
   },
   (error) => {
     console.error(error);
     for (const node of document.querySelectorAll<HTMLButtonElement>('main button, nav button')) node.disabled = true;
-    toast('データの保存場所を開けませんでした。プライベートブラウズを終了して、開き直してください。');
-    clearTimeout(toastTimer);
+    toast('データの保存場所を開けませんでした。プライベートブラウズを終了して、開き直してください。', true);
   },
 );
